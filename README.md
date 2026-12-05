@@ -1,0 +1,1 @@
+I am a complete new beginner, i created this project on the blue j platform , the logic  used is created by me, i used gemini to convert the program in html, to publish on website, thank you..... more projects to come in future
