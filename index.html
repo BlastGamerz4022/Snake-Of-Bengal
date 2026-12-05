@@ -25,28 +25,6 @@
       height: auto;
       display: block;
     }
-    .loader-bar {
-      margin-top: 10px;
-      display: flex;
-      flex-wrap: wrap;
-      gap: 10px;
-      justify-content: center;
-      font-size: 13px;
-      background: #16161e;
-      padding: 8px 14px;
-      border-radius: 8px;
-      border: 1px solid #333;
-    }
-    .loader-bar label {
-      cursor: pointer;
-      background: #252532;
-      padding: 4px 10px;
-      border-radius: 5px;
-      border: 1px solid #555;
-    }
-    .loader-bar label:hover { background: #353548; }
-    .loader-bar input { display: none; }
-    .status-ok { color: #00ff8c; font-weight: bold; }
     .mobile-controls {
       display: none;
       margin-top: 12px;
@@ -75,15 +53,6 @@
 <body>
 
   <canvas id="gameCanvas" width="900" height="650"></canvas>
-
-  <!-- Offline backup picker: shows green checkmark as each image loads -->
-  <div class="loader-bar" id="loaderBar">
-    <span>Offline Image Picker:</span>
-    <label id="lbl-didi">DIDI <span id="st-didi">❌</span><input type="file" accept="image/*" onchange="manualLoad(event, didiSprite, 'st-didi')"></label>
-    <label id="lbl-rupees">RUPEES <span id="st-rupees">❌</span><input type="file" accept="image/*" onchange="manualLoad(event, rupeesSprite, 'st-rupees')"></label>
-    <label id="lbl-ed">ED <span id="st-ed">❌</span><input type="file" accept="image/*" onchange="manualLoad(event, edBombSprite, 'st-ed')"></label>
-    <label id="lbl-vote">VOTE <span id="st-vote">❌</span><input type="file" accept="image/*" onchange="manualLoad(event, voteBonusSprite, 'st-vote')"></label>
-  </div>
 
   <!-- On-screen D-Pad for mobile -->
   <div class="mobile-controls">
@@ -151,7 +120,7 @@ function stripWhiteIfAllowed(raw) {
   }
 }
 
-function loadAutoSprite(baseName, statusId) {
+function loadAutoSprite(baseName) {
   const result = { img: null, ready: false };
   const names = [baseName, baseName.toLowerCase(), baseName.toUpperCase()];
   const exts = [".png", ".PNG", ".jpg", ".jpeg", ".webp", ".JPG", ".JPEG"];
@@ -165,8 +134,6 @@ function loadAutoSprite(baseName, statusId) {
     raw.onload = () => {
       result.img = stripWhiteIfAllowed(raw);
       result.ready = true;
-      const el = document.getElementById(statusId);
-      if (el) { el.textContent = "✅"; el.className = "status-ok"; }
     };
     raw.onerror = () => { idx++; tryNext(); };
     raw.src = candidates[idx];
@@ -175,28 +142,10 @@ function loadAutoSprite(baseName, statusId) {
   return result;
 }
 
-// Manual file picker handler (works 100% offline via DataURL + strips white background too!)
-function manualLoad(event, targetSprite, statusId) {
-  const file = event.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (e) => {
-    const raw = new Image();
-    raw.onload = () => {
-      targetSprite.img = stripWhiteIfAllowed(raw);
-      targetSprite.ready = true;
-      const el = document.getElementById(statusId);
-      if (el) { el.textContent = "✅"; el.className = "status-ok"; }
-    };
-    raw.src = e.target.result;
-  };
-  reader.readAsDataURL(file);
-}
-
-const didiSprite = loadAutoSprite("DIDI", "st-didi");
-const rupeesSprite = loadAutoSprite("RUPEES", "st-rupees");
-const edBombSprite = loadAutoSprite("ED", "st-ed");
-const voteBonusSprite = loadAutoSprite("VOTE", "st-vote");
+const didiSprite = loadAutoSprite("DIDI");
+const rupeesSprite = loadAutoSprite("RUPEES");
+const edBombSprite = loadAutoSprite("ED");
+const voteBonusSprite = loadAutoSprite("VOTE");
 
 function getHighScores() {
   try {
