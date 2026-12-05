@@ -99,6 +99,37 @@ let bannerEndTime = 0;
 
 let exploding = false, explosionX = 0, explosionY = 0, explosionFrame = 0;
 
+// --- 6 CUSTOM AUDIO TRACKS ---
+const bgm = new Audio("bgm.mp3");
+bgm.loop = true;
+bgm.volume = 0.45;
+
+const sounds = {
+  eat: new Audio("eat.mp3"),
+  bonus: new Audio("bonus.mp3"),
+  miss: new Audio("miss.mp3"),
+  boom: new Audio("boom.mp3"),
+  gameover: new Audio("gameover.mp3")
+};
+
+function startBgm() {
+  if (running && bgm.paused) {
+    bgm.play().catch(() => {});
+  }
+}
+
+function stopBgm() {
+  bgm.pause();
+  bgm.currentTime = 0;
+}
+
+function playSound(name) {
+  const s = sounds[name];
+  if (!s) return;
+  s.currentTime = 0;
+  s.play().catch(() => {});
+}
+
 function stripWhiteIfAllowed(raw) {
   try {
     const off = document.createElement("canvas");
@@ -199,6 +230,9 @@ function startGame() {
   nextBombTime = now + 3000;
   nextBonusTime = now + BONUS_COOLDOWN;
   running = true;
+
+  bgm.currentTime = 0;
+  startBgm();
 }
 
 function spawnApple() {
@@ -261,6 +295,7 @@ function updateTimers() {
   if (bonusActive) {
     if (now - bonusSpawnTime >= BONUS_DURATION) {
       bonusActive = false;
+      playSound("miss");
       activeBannerText = "DUSTU GORU";
       activeBannerColor = "#ff5f5f";
       bannerEndTime = now + POPUP_DURATION;
@@ -294,12 +329,14 @@ function step() {
     const hy = snake[0].y - headOff;
 
     if (rectsIntersect(hx, hy, HEAD_SIZE, HEAD_SIZE, appleX - sprOff, appleY - sprOff, SPRITE_SIZE, SPRITE_SIZE)) {
+      playSound("eat");
       rupeesCollected++;
       for (let i = 0; i < 3; i++) snake.push({ ...snake[snake.length - 1] });
       spawnApple();
     }
 
     if (bonusActive && rectsIntersect(hx, hy, HEAD_SIZE, HEAD_SIZE, bonusX - sprOff, bonusY - sprOff, SPRITE_SIZE, SPRITE_SIZE)) {
+      playSound("bonus");
       bonusActive = false;
       rupeesCollected += 10;
       for (let i = 0; i < 3; i++) snake.push({ ...snake[snake.length - 1] });
@@ -310,6 +347,8 @@ function step() {
     }
 
     if (bombActive && rectsIntersect(hx, hy, HEAD_SIZE, HEAD_SIZE, bombX - sprOff, bombY - sprOff, SPRITE_SIZE, SPRITE_SIZE)) {
+      stopBgm();
+      playSound("boom");
       bombActive = false;
       running = false;
       exploding = true;
@@ -321,12 +360,16 @@ function step() {
 
     for (let i = 1; i < snake.length; i++) {
       if (snake[0].x === snake[i].x && snake[0].y === snake[i].y) {
+        stopBgm();
+        playSound("gameover");
         running = false;
         gameOverReason = "SELF";
       }
     }
 
     if (snake[0].x < 0 || snake[0].x >= WIDTH || snake[0].y < 0 || snake[0].y >= HEIGHT) {
+      stopBgm();
+      playSound("gameover");
       running = false;
       gameOverReason = "WALL";
     }
@@ -344,19 +387,11 @@ function step() {
 }
 
 function draw() {
+  // Pure solid black background (grid lines removed)
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
   if (running || exploding) {
-    ctx.strokeStyle = "#1c1c23";
-    ctx.lineWidth = 1;
-    for (let i = 0; i <= WIDTH / UNIT_SIZE; i++) {
-      ctx.beginPath(); ctx.moveTo(i * UNIT_SIZE, 0); ctx.lineTo(i * UNIT_SIZE, HEIGHT); ctx.stroke();
-    }
-    for (let i = 0; i <= HEIGHT / UNIT_SIZE; i++) {
-      ctx.beginPath(); ctx.moveTo(0, i * UNIT_SIZE); ctx.lineTo(WIDTH, i * UNIT_SIZE); ctx.stroke();
-    }
-
     const bodyOff = (SPRITE_SIZE - UNIT_SIZE) / 2;
     const headOff = (HEAD_SIZE - UNIT_SIZE) / 2;
 
@@ -508,6 +543,7 @@ function drawGameOver() {
 }
 
 function setDir(d) {
+  startBgm();
   if (d === "L" && direction !== "R") direction = "L";
   if (d === "R" && direction !== "L") direction = "R";
   if (d === "U" && direction !== "D") direction = "U";
@@ -515,6 +551,7 @@ function setDir(d) {
 }
 
 window.addEventListener("keydown", (e) => {
+  startBgm();
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
     e.preventDefault();
   }
@@ -526,6 +563,7 @@ window.addEventListener("keydown", (e) => {
 });
 
 canvas.addEventListener("click", () => {
+  startBgm();
   if (!running && !exploding) startGame();
 });
 
