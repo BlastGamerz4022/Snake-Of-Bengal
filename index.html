@@ -1,0 +1,590 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Snake - Web Edition</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0a0a0d;
+      color: #fff;
+      font-family: "Courier New", Courier, monospace;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      user-select: none;
+      padding: 10px;
+    }
+    canvas {
+      background: #000;
+      border: 3px solid #dc3c3c;
+      max-width: 96vw;
+      height: auto;
+      display: block;
+    }
+    .loader-bar {
+      margin-top: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      justify-content: center;
+      font-size: 13px;
+      background: #16161e;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid #333;
+    }
+    .loader-bar label {
+      cursor: pointer;
+      background: #252532;
+      padding: 4px 10px;
+      border-radius: 5px;
+      border: 1px solid #555;
+    }
+    .loader-bar label:hover { background: #353548; }
+    .loader-bar input { display: none; }
+    .status-ok { color: #00ff8c; font-weight: bold; }
+    .mobile-controls {
+      display: none;
+      margin-top: 12px;
+      gap: 10px;
+      flex-direction: column;
+      align-items: center;
+    }
+    .row { display: flex; gap: 14px; }
+    button.pad {
+      width: 62px;
+      height: 52px;
+      font-size: 22px;
+      font-weight: bold;
+      background: #1e1e26;
+      color: #fff;
+      border: 2px solid #555;
+      border-radius: 10px;
+      cursor: pointer;
+    }
+    button.pad:active { background: #dc3c3c; }
+    @media (max-width: 920px) {
+      .mobile-controls { display: flex; }
+    }
+  </style>
+</head>
+<body>
+
+  <canvas id="gameCanvas" width="900" height="650"></canvas>
+
+  <!-- Offline backup picker: shows green checkmark as each image loads -->
+  <div class="loader-bar" id="loaderBar">
+    <span>Offline Image Picker:</span>
+    <label id="lbl-didi">DIDI <span id="st-didi">❌</span><input type="file" accept="image/*" onchange="manualLoad(event, didiSprite, 'st-didi')"></label>
+    <label id="lbl-rupees">RUPEES <span id="st-rupees">❌</span><input type="file" accept="image/*" onchange="manualLoad(event, rupeesSprite, 'st-rupees')"></label>
+    <label id="lbl-ed">ED <span id="st-ed">❌</span><input type="file" accept="image/*" onchange="manualLoad(event, edBombSprite, 'st-ed')"></label>
+    <label id="lbl-vote">VOTE <span id="st-vote">❌</span><input type="file" accept="image/*" onchange="manualLoad(event, voteBonusSprite, 'st-vote')"></label>
+  </div>
+
+  <!-- On-screen D-Pad for mobile -->
+  <div class="mobile-controls">
+    <div class="row"><button class="pad" onclick="setDir('U')">▲</button></div>
+    <div class="row">
+      <button class="pad" onclick="setDir('L')">◀</button>
+      <button class="pad" onclick="setDir('D')">▼</button>
+      <button class="pad" onclick="setDir('R')">▶</button>
+    </div>
+  </div>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+const WIDTH = 900;
+const HEIGHT = 650;
+const UNIT_SIZE = 10;
+const SPRITE_SIZE = 44;
+const HEAD_SIZE = 50;
+const DELAY = 55;
+
+const BOMB_DURATION = 15000;
+const BOMB_COOLDOWN = 4000;
+const BONUS_DURATION = 10000;
+const BONUS_COOLDOWN = 30000;
+const POPUP_DURATION = 2500;
+const MAX_HIGHSCORES = 5;
+
+let snake = [];
+let direction = "R";
+let rupeesCollected = 0;
+let running = false;
+let gameOverReason = "WALL";
+let highScoreChecked = false;
+
+let appleX = 0, appleY = 0;
+let bombActive = false, bombX = 0, bombY = 0, bombSpawnTime = 0, nextBombTime = 0;
+let bonusActive = false, bonusX = 0, bonusY = 0, bonusSpawnTime = 0, nextBonusTime = 0;
+
+let activeBannerText = "";
+let activeBannerColor = "#00ff8c";
+let bannerEndTime = 0;
+
+let exploding = false, explosionX = 0, explosionY = 0, explosionFrame = 0;
+
+function stripWhiteIfAllowed(raw) {
+  try {
+    const off = document.createElement("canvas");
+    off.width = raw.width;
+    off.height = raw.height;
+    const octx = off.getContext("2d");
+    octx.drawImage(raw, 0, 0);
+    const imgData = octx.getImageData(0, 0, off.width, off.height);
+    const d = imgData.data;
+    for (let i = 0; i < d.length; i += 4) {
+      if (d[i] > 240 && d[i + 1] > 240 && d[i + 2] > 240) {
+        d[i + 3] = 0;
+      }
+    }
+    octx.putImageData(imgData, 0, 0);
+    return off;
+  } catch (e) {
+    return raw;
+  }
+}
+
+function loadAutoSprite(baseName, statusId) {
+  const result = { img: null, ready: false };
+  const names = [baseName, baseName.toLowerCase(), baseName.toUpperCase()];
+  const exts = [".png", ".PNG", ".jpg", ".jpeg", ".webp", ".JPG", ".JPEG"];
+  const candidates = [];
+  names.forEach(n => exts.forEach(e => candidates.push(n + e)));
+
+  let idx = 0;
+  function tryNext() {
+    if (idx >= candidates.length) return;
+    const raw = new Image();
+    raw.onload = () => {
+      result.img = stripWhiteIfAllowed(raw);
+      result.ready = true;
+      const el = document.getElementById(statusId);
+      if (el) { el.textContent = "✅"; el.className = "status-ok"; }
+    };
+    raw.onerror = () => { idx++; tryNext(); };
+    raw.src = candidates[idx];
+  }
+  tryNext();
+  return result;
+}
+
+// Manual file picker handler (works 100% offline via DataURL + strips white background too!)
+function manualLoad(event, targetSprite, statusId) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    const raw = new Image();
+    raw.onload = () => {
+      targetSprite.img = stripWhiteIfAllowed(raw);
+      targetSprite.ready = true;
+      const el = document.getElementById(statusId);
+      if (el) { el.textContent = "✅"; el.className = "status-ok"; }
+    };
+    raw.src = e.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+const didiSprite = loadAutoSprite("DIDI", "st-didi");
+const rupeesSprite = loadAutoSprite("RUPEES", "st-rupees");
+const edBombSprite = loadAutoSprite("ED", "st-ed");
+const voteBonusSprite = loadAutoSprite("VOTE", "st-vote");
+
+function getHighScores() {
+  try {
+    return JSON.parse(localStorage.getItem("didi_snake_top5") || "[]");
+  } catch { return []; }
+}
+
+function saveHighScore(name, score) {
+  let list = getHighScores();
+  list.push({ name, score });
+  list.sort((a, b) => b.score - a.score);
+  list = list.slice(0, MAX_HIGHSCORES);
+  localStorage.setItem("didi_snake_top5", JSON.stringify(list));
+}
+
+function handleGameEndHighScore() {
+  if (highScoreChecked) return;
+  highScoreChecked = true;
+  if (rupeesCollected <= 0) return;
+
+  const list = getHighScores();
+  const qualifies = list.length < MAX_HIGHSCORES || rupeesCollected > list[list.length - 1].score;
+  if (qualifies) {
+    setTimeout(() => {
+      const playerName = prompt(`NEW HIGH SCORE (${rupeesCollected} Rupees)!\nEnter your name:`);
+      if (playerName && playerName.trim() !== "") {
+        saveHighScore(playerName.trim().slice(0, 14), rupeesCollected);
+      }
+    }, 100);
+  }
+}
+
+function startGame() {
+  snake = [];
+  for (let i = 0; i < 12; i++) {
+    snake.push({ x: 200 - i * UNIT_SIZE, y: 150 });
+  }
+  direction = "R";
+  rupeesCollected = 0;
+  gameOverReason = "WALL";
+  highScoreChecked = false;
+
+  bombActive = false;
+  bonusActive = false;
+  bannerEndTime = 0;
+  exploding = false;
+  explosionFrame = 0;
+
+  spawnApple();
+  const now = Date.now();
+  nextBombTime = now + 3000;
+  nextBonusTime = now + BONUS_COOLDOWN;
+  running = true;
+}
+
+function spawnApple() {
+  const margin = SPRITE_SIZE;
+  const maxCols = Math.floor((WIDTH - 2 * margin) / UNIT_SIZE);
+  const maxRows = Math.floor((HEIGHT - 2 * margin) / UNIT_SIZE);
+  appleX = margin + Math.floor(Math.random() * maxCols) * UNIT_SIZE;
+  appleY = margin + Math.floor(Math.random() * maxRows) * UNIT_SIZE;
+}
+
+function spawnBomb() {
+  const margin = SPRITE_SIZE;
+  const maxCols = Math.floor((WIDTH - 2 * margin) / UNIT_SIZE);
+  const maxRows = Math.floor((HEIGHT - 2 * margin) / UNIT_SIZE);
+  let cx, cy, tries = 0;
+  do {
+    cx = margin + Math.floor(Math.random() * maxCols) * UNIT_SIZE;
+    cy = margin + Math.floor(Math.random() * maxRows) * UNIT_SIZE;
+    tries++;
+  } while (tries < 50 && (
+    Math.hypot(cx - snake[0].x, cy - snake[0].y) < 130 ||
+    Math.hypot(cx - appleX, cy - appleY) < 60 ||
+    (bonusActive && Math.hypot(cx - bonusX, cy - bonusY) < 60)
+  ));
+  bombX = cx; bombY = cy;
+  bombActive = true;
+  bombSpawnTime = Date.now();
+}
+
+function spawnBonus() {
+  const margin = SPRITE_SIZE;
+  const maxCols = Math.floor((WIDTH - 2 * margin) / UNIT_SIZE);
+  const maxRows = Math.floor((HEIGHT - 2 * margin) / UNIT_SIZE);
+  let cx, cy, tries = 0;
+  do {
+    cx = margin + Math.floor(Math.random() * maxCols) * UNIT_SIZE;
+    cy = margin + Math.floor(Math.random() * maxRows) * UNIT_SIZE;
+    tries++;
+  } while (tries < 50 && (
+    Math.hypot(cx - snake[0].x, cy - snake[0].y) < 90 ||
+    Math.hypot(cx - appleX, cy - appleY) < 60 ||
+    (bombActive && Math.hypot(cx - bombX, cy - bombY) < 60)
+  ));
+  bonusX = cx; bonusY = cy;
+  bonusActive = true;
+  bonusSpawnTime = Date.now();
+}
+
+function updateTimers() {
+  const now = Date.now();
+  if (bombActive) {
+    if (now - bombSpawnTime >= BOMB_DURATION) {
+      bombActive = false;
+      nextBombTime = now + BOMB_COOLDOWN + Math.floor(Math.random() * 3000);
+    }
+  } else if (now >= nextBombTime) {
+    spawnBomb();
+  }
+
+  if (bonusActive) {
+    if (now - bonusSpawnTime >= BONUS_DURATION) {
+      bonusActive = false;
+      activeBannerText = "DUSTU GORU";
+      activeBannerColor = "#ff5f5f";
+      bannerEndTime = now + POPUP_DURATION;
+      nextBonusTime = now + BONUS_COOLDOWN;
+    }
+  } else if (now >= nextBonusTime) {
+    spawnBonus();
+  }
+}
+
+function rectsIntersect(ax, ay, aw, ah, bx, by, bw, bh) {
+  return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+}
+
+function step() {
+  if (running) {
+    const head = { x: snake[0].x, y: snake[0].y };
+    if (direction === "U") head.y -= UNIT_SIZE;
+    if (direction === "D") head.y += UNIT_SIZE;
+    if (direction === "L") head.x -= UNIT_SIZE;
+    if (direction === "R") head.x += UNIT_SIZE;
+
+    snake.unshift(head);
+    snake.pop();
+
+    updateTimers();
+
+    const headOff = (HEAD_SIZE - UNIT_SIZE) / 2;
+    const sprOff = (SPRITE_SIZE - UNIT_SIZE) / 2;
+    const hx = snake[0].x - headOff;
+    const hy = snake[0].y - headOff;
+
+    if (rectsIntersect(hx, hy, HEAD_SIZE, HEAD_SIZE, appleX - sprOff, appleY - sprOff, SPRITE_SIZE, SPRITE_SIZE)) {
+      rupeesCollected++;
+      for (let i = 0; i < 3; i++) snake.push({ ...snake[snake.length - 1] });
+      spawnApple();
+    }
+
+    if (bonusActive && rectsIntersect(hx, hy, HEAD_SIZE, HEAD_SIZE, bonusX - sprOff, bonusY - sprOff, SPRITE_SIZE, SPRITE_SIZE)) {
+      bonusActive = false;
+      rupeesCollected += 10;
+      for (let i = 0; i < 3; i++) snake.push({ ...snake[snake.length - 1] });
+      activeBannerText = "HAMBA HAMBA RAMBA RAMBA KAMBA KAMBA";
+      activeBannerColor = "#00ff8c";
+      bannerEndTime = Date.now() + POPUP_DURATION;
+      nextBonusTime = Date.now() + BONUS_COOLDOWN;
+    }
+
+    if (bombActive && rectsIntersect(hx, hy, HEAD_SIZE, HEAD_SIZE, bombX - sprOff, bombY - sprOff, SPRITE_SIZE, SPRITE_SIZE)) {
+      bombActive = false;
+      running = false;
+      exploding = true;
+      gameOverReason = "BOMB";
+      explosionX = bombX;
+      explosionY = bombY;
+      explosionFrame = 0;
+    }
+
+    for (let i = 1; i < snake.length; i++) {
+      if (snake[0].x === snake[i].x && snake[0].y === snake[i].y) {
+        running = false;
+        gameOverReason = "SELF";
+      }
+    }
+
+    if (snake[0].x < 0 || snake[0].x >= WIDTH || snake[0].y < 0 || snake[0].y >= HEIGHT) {
+      running = false;
+      gameOverReason = "WALL";
+    }
+
+    if (!running && !exploding) {
+      handleGameEndHighScore();
+    }
+  } else if (exploding) {
+    explosionFrame++;
+    if (explosionFrame > 12) {
+      exploding = false;
+      handleGameEndHighScore();
+    }
+  }
+}
+
+function draw() {
+  ctx.fillStyle = "#000";
+  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  if (running || exploding) {
+    ctx.strokeStyle = "#1c1c23";
+    ctx.lineWidth = 1;
+    for (let i = 0; i <= WIDTH / UNIT_SIZE; i++) {
+      ctx.beginPath(); ctx.moveTo(i * UNIT_SIZE, 0); ctx.lineTo(i * UNIT_SIZE, HEIGHT); ctx.stroke();
+    }
+    for (let i = 0; i <= HEIGHT / UNIT_SIZE; i++) {
+      ctx.beginPath(); ctx.moveTo(0, i * UNIT_SIZE); ctx.lineTo(WIDTH, i * UNIT_SIZE); ctx.stroke();
+    }
+
+    const bodyOff = (SPRITE_SIZE - UNIT_SIZE) / 2;
+    const headOff = (HEAD_SIZE - UNIT_SIZE) / 2;
+
+    if (rupeesSprite.ready) {
+      ctx.drawImage(rupeesSprite.img, appleX - bodyOff, appleY - bodyOff, SPRITE_SIZE, SPRITE_SIZE);
+    } else {
+      ctx.fillStyle = "#2ecc71";
+      ctx.beginPath(); ctx.arc(appleX + 5, appleY + 5, 20, 0, Math.PI * 2); ctx.fill();
+    }
+
+    if (bonusActive) {
+      const dx = bonusX - bodyOff, dy = bonusY - bodyOff;
+      if (voteBonusSprite.ready) {
+        ctx.drawImage(voteBonusSprite.img, dx, dy, SPRITE_SIZE, SPRITE_SIZE);
+      } else {
+        ctx.fillStyle = "#ffd700";
+        ctx.beginPath(); ctx.arc(bonusX + 5, bonusY + 5, 20, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    if (bombActive) {
+      const dx = bombX - bodyOff, dy = bombY - bodyOff;
+      if (edBombSprite.ready) {
+        ctx.drawImage(edBombSprite.img, dx, dy, SPRITE_SIZE, SPRITE_SIZE);
+      } else {
+        ctx.fillStyle = "#ff3c3c";
+        ctx.beginPath(); ctx.arc(bombX + 5, bombY + 5, 20, 0, Math.PI * 2); ctx.fill();
+      }
+      const remSec = Math.max(0, Math.ceil((BOMB_DURATION - (Date.now() - bombSpawnTime)) / 1000));
+      ctx.fillStyle = "#ff5050";
+      ctx.font = "bold 15px Courier New";
+      ctx.fillText(remSec + "s", dx + 10, dy - 4);
+    }
+
+    for (let i = snake.length - 1; i >= 0; i--) {
+      if (i === 0) {
+        if (didiSprite.ready) {
+          ctx.drawImage(didiSprite.img, snake[0].x - headOff, snake[0].y - headOff, HEAD_SIZE, HEAD_SIZE);
+        } else {
+          ctx.fillStyle = "#00e5ff";
+          ctx.fillRect(snake[0].x - headOff, snake[0].y - headOff, HEAD_SIZE, HEAD_SIZE);
+        }
+      } else if (i % 3 === 0) {
+        if (didiSprite.ready) {
+          ctx.drawImage(didiSprite.img, snake[i].x - bodyOff, snake[i].y - bodyOff, SPRITE_SIZE, SPRITE_SIZE);
+        } else {
+          ctx.fillStyle = "#2979ff";
+          ctx.fillRect(snake[i].x - bodyOff, snake[i].y - bodyOff, SPRITE_SIZE, SPRITE_SIZE);
+        }
+      }
+    }
+
+    if (exploding) {
+      const cx = explosionX + UNIT_SIZE / 2;
+      const cy = explosionY + UNIT_SIZE / 2;
+      const r = 25 + explosionFrame * 18;
+      ctx.fillStyle = "rgba(255, 50, 20, 0.7)";
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(255, 160, 0, 0.85)";
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.7, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fffa96";
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff";
+      ctx.font = "bold 36px Courier New";
+      ctx.fillText("BOOM!", cx - 52, cy - r - 10);
+    }
+
+    ctx.fillStyle = "#fff";
+    ctx.font = "bold 22px Courier New";
+    ctx.fillText("RUPEES: " + String(rupeesCollected).padStart(4, "0"), 18, 30);
+
+    if (bonusActive) {
+      const bSec = Math.max(0, Math.ceil((BONUS_DURATION - (Date.now() - bonusSpawnTime)) / 1000));
+      ctx.fillStyle = "#ffd700";
+      ctx.fillText(" | GORU TIMER: " + bSec + "s", 210, 30);
+    } else {
+      ctx.fillStyle = "#888";
+      ctx.fillText(" | GORU TIMER: --", 210, 30);
+    }
+
+    if (Date.now() < bannerEndTime && activeBannerText) {
+      ctx.font = "bold 26px Courier New";
+      const tw = ctx.measureText(activeBannerText).width;
+      const tx = (WIDTH - tw) / 2;
+      ctx.fillStyle = "rgba(20, 20, 20, 0.85)";
+      ctx.fillRect(tx - 14, 49, tw + 28, 36);
+      ctx.fillStyle = activeBannerColor;
+      ctx.fillText(activeBannerText, tx, 75);
+    }
+  } else {
+    drawGameOver();
+  }
+}
+
+function drawGameOver() {
+  ctx.textAlign = "center";
+
+  ctx.fillStyle = "#fff";
+  ctx.font = "bold 24px Courier New";
+  ctx.fillText("TOTAL RUPEES: " + String(rupeesCollected).padStart(4, "0"), WIDTH / 2, 70);
+
+  ctx.fillStyle = "#ff3c3c";
+  ctx.font = "bold 68px Courier New";
+  ctx.fillText("GAME OVER", WIDTH / 2, 140);
+
+  let slogan = "AMR JAOAR BELAR SOMOY HOLO";
+  ctx.fillStyle = "#78dcff";
+  if (gameOverReason === "BOMB") {
+    slogan = "PALTANO DORKAR CHAI BJP SORKAR";
+    ctx.fillStyle = "#ffa500";
+  } else if (gameOverReason === "SELF") {
+    slogan = "JA KHELA SESH";
+    ctx.fillStyle = "#ff64b4";
+  }
+  ctx.font = "bold 30px Courier New";
+  ctx.fillText(slogan, WIDTH / 2, 195);
+
+  const boxW = 460, boxH = 260, boxX = (WIDTH - boxW) / 2, boxY = 235;
+  ctx.fillStyle = "#16161c";
+  ctx.fillRect(boxX, boxY, boxW, boxH);
+  ctx.strokeStyle = "#ffd700";
+  ctx.lineWidth = 2;
+  ctx.strokeRect(boxX, boxY, boxW, boxH);
+
+  ctx.fillStyle = "#ffd700";
+  ctx.font = "bold 22px Courier New";
+  ctx.fillText("TOP 5 HIGH SCORES", WIDTH / 2, boxY + 35);
+
+  const list = getHighScores();
+  if (list.length === 0) {
+    ctx.fillStyle = "#888";
+    ctx.font = "bold 20px Courier New";
+    ctx.fillText("NO RECORDS YET", WIDTH / 2, boxY + 135);
+  } else {
+    ctx.textAlign = "left";
+    ctx.font = "bold 20px Courier New";
+    list.forEach((entry, i) => {
+      ctx.fillStyle = i === 0 ? "#ffd700" : "#fff";
+      const line = `${i + 1}. ${entry.name.padEnd(14, " ")} ${String(entry.score).padStart(4, "0")}`;
+      ctx.fillText(line, boxX + 55, boxY + 85 + i * 36);
+    });
+    ctx.textAlign = "center";
+  }
+
+  ctx.fillStyle = "#ccc";
+  ctx.font = "bold 20px Courier New";
+  ctx.fillText("PRESS SPACE OR TAP SCREEN TO PLAY AGAIN", WIDTH / 2, 555);
+  ctx.textAlign = "left";
+}
+
+function setDir(d) {
+  if (d === "L" && direction !== "R") direction = "L";
+  if (d === "R" && direction !== "L") direction = "R";
+  if (d === "U" && direction !== "D") direction = "U";
+  if (d === "D" && direction !== "U") direction = "D";
+}
+
+window.addEventListener("keydown", (e) => {
+  if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+    e.preventDefault();
+  }
+  if (e.code === "ArrowLeft" || e.code === "KeyA") setDir("L");
+  if (e.code === "ArrowRight" || e.code === "KeyD") setDir("R");
+  if (e.code === "ArrowUp" || e.code === "KeyW") setDir("U");
+  if (e.code === "ArrowDown" || e.code === "KeyS") setDir("D");
+  if (e.code === "Space" && !running && !exploding) startGame();
+});
+
+canvas.addEventListener("click", () => {
+  if (!running && !exploding) startGame();
+});
+
+startGame();
+setInterval(() => {
+  step();
+  draw();
+}, DELAY);
+</script>
+</body>
+</html>
