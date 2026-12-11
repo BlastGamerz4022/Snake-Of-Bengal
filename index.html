@@ -3,7 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Snake - Web Edition</title>
+  <title>Snake of Bengal - Play Online | BlastGamerz4022</title>
+  <meta name="description" content="Play Snake of Bengal online in your browser. Collect rupees, dodge ED bombs, catch bonuses, and beat the Global Top 20 leaderboard." />
+  <meta name="keywords" content="Snake of Bengal, BlastGamerz4022, online snake game, browser arcade game" />
+  <meta name="google-site-verification" content="Gq24FnewC1OwQ2g5cVUstJkqnRIevEwFpUf8HpPzB5Y" />
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
@@ -18,13 +21,270 @@
       user-select: none;
       padding: 10px;
     }
+    .game-wrapper {
+      position: relative;
+      width: 900px;
+      max-width: 96vw;
+    }
     canvas {
       background: #000;
       border: 3px solid #dc3c3c;
-      max-width: 96vw;
+      width: 100%;
       height: auto;
       display: block;
     }
+
+    /* --- IN-GAME PAUSE BUTTON (TOP RIGHT) --- */
+    .hud-pause-btn {
+      position: absolute;
+      top: 12px;
+      right: 14px;
+      z-index: 6;
+      background: rgba(24, 24, 34, 0.9);
+      color: #ffd700;
+      border: 2px solid #ffd700;
+      border-radius: 6px;
+      padding: 6px 12px;
+      font-family: "Courier New", Courier, monospace;
+      font-size: clamp(12px, 1.8vw, 15px);
+      font-weight: bold;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .hud-pause-btn:hover { background: #2c2c3e; }
+    .hud-pause-btn:active { transform: scale(0.95); }
+    .hud-pause-btn.hidden { display: none; }
+
+    /* --- INTRO / HOME & PAUSE OVERLAYS --- */
+    .overlay {
+      position: absolute;
+      inset: 3px;
+      background: radial-gradient(circle at center, #14141d 0%, #050508 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      text-align: center;
+      z-index: 10;
+    }
+    .overlay.pause-tint {
+      background: rgba(8, 8, 14, 0.88);
+      backdrop-filter: blur(2px);
+    }
+    .overlay.hidden { display: none; }
+
+    .game-title {
+      font-size: clamp(32px, 5.5vw, 58px);
+      font-weight: bold;
+      color: #ff3c3c;
+      letter-spacing: 3px;
+      text-shadow: 0 0 16px rgba(255, 60, 60, 0.65);
+      margin-bottom: 4px;
+    }
+    .game-subtitle {
+      font-size: clamp(12px, 1.8vw, 16px);
+      color: #ffd700;
+      letter-spacing: 2px;
+      margin-bottom: 22px;
+    }
+
+    /* --- LEVEL SELECTOR CARDS --- */
+    .levels-row {
+      display: flex;
+      gap: 16px;
+      justify-content: center;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+    .level-card {
+      width: 145px;
+      padding: 12px 10px;
+      border-radius: 8px;
+      background: #14141c;
+      border: 2px solid #333;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+    }
+    .level-card.unlocked {
+      border-color: #00ff8c;
+      box-shadow: 0 0 12px rgba(0, 255, 140, 0.25);
+    }
+    .level-card.locked {
+      opacity: 0.55;
+      border-color: #444;
+    }
+    .level-badge {
+      font-size: 13px;
+      font-weight: bold;
+      padding: 2px 8px;
+      border-radius: 4px;
+    }
+    .unlocked .level-badge {
+      background: rgba(0, 255, 140, 0.15);
+      color: #00ff8c;
+    }
+    .locked .level-badge {
+      background: rgba(255, 255, 255, 0.08);
+      color: #aaa;
+    }
+    .level-name {
+      font-size: 16px;
+      font-weight: bold;
+      color: #fff;
+    }
+    .level-icon {
+      font-size: 22px;
+    }
+    .coming-soon {
+      font-size: 13px;
+      font-weight: bold;
+      color: #ffd700;
+      letter-spacing: 1.5px;
+      margin-bottom: 22px;
+    }
+
+    /* --- MENU BUTTONS --- */
+    .menu-buttons {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      width: 280px;
+      max-width: 88%;
+    }
+    button.menu-btn {
+      padding: 13px 18px;
+      font-family: "Courier New", Courier, monospace;
+      font-size: 18px;
+      font-weight: bold;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: transform 0.1s, background 0.15s;
+    }
+    button.menu-btn:active { transform: scale(0.97); }
+
+    button.btn-start {
+      background: #dc3c3c;
+      color: #fff;
+      border: 2px solid #ff6b6b;
+      font-size: 21px;
+      letter-spacing: 1px;
+    }
+    button.btn-start:hover { background: #f04848; }
+
+    button.btn-secondary {
+      background: #181822;
+      color: #ffd700;
+      border: 2px solid #ffd700;
+    }
+    button.btn-secondary:hover { background: #242432; }
+
+    button.btn-sound {
+      background: #181822;
+      color: #78dcff;
+      border: 2px solid #78dcff;
+    }
+    button.btn-sound:hover { background: #242432; }
+
+    /* --- INSTRUCTIONS MODAL --- */
+    .modal-box {
+      background: #12121a;
+      border: 2px solid #dc3c3c;
+      border-radius: 10px;
+      padding: 20px 24px;
+      max-width: 600px;
+      width: 94%;
+      text-align: center;
+      box-shadow: 0 0 24px rgba(0, 0, 0, 0.9);
+    }
+    .modal-box h2 {
+      color: #ffd700;
+      font-size: 24px;
+      margin-bottom: 14px;
+      letter-spacing: 2px;
+    }
+    .controls-strip {
+      display: flex;
+      justify-content: center;
+      gap: 24px;
+      flex-wrap: wrap;
+      background: #1a1a24;
+      border: 1px solid #2e2e3d;
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 14px;
+      font-size: 14px;
+    }
+    .control-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: #78dcff;
+      font-weight: bold;
+    }
+    .key-cap {
+      background: #282836;
+      border: 1px solid #666;
+      border-radius: 4px;
+      padding: 3px 7px;
+      color: #fff;
+      font-size: 13px;
+    }
+    .rules-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 10px;
+      margin-bottom: 16px;
+      text-align: left;
+    }
+    @media (max-width: 540px) {
+      .rules-grid { grid-template-columns: 1fr; }
+    }
+    .rule-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: #181822;
+      border: 1px solid #2b2b38;
+      border-radius: 8px;
+      padding: 8px 10px;
+    }
+    .rule-item canvas {
+      width: 40px;
+      height: 40px;
+      border: none;
+      background: transparent;
+      flex-shrink: 0;
+    }
+    .rule-icon-box {
+      width: 40px;
+      height: 40px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      flex-shrink: 0;
+    }
+    .rule-text {
+      font-size: 13px;
+      line-height: 1.35;
+      color: #e4e4ec;
+    }
+    .rule-text strong.good { color: #00ff8c; }
+    .rule-text strong.bad { color: #ff5050; }
+
+    /* --- GAME OVER ACTION BAR --- */
+    .gameover-actions {
+      display: none;
+      margin-top: 10px;
+      gap: 14px;
+      justify-content: center;
+    }
+    .gameover-actions.visible { display: flex; }
+
+    /* --- MOBILE D-PAD --- */
     .mobile-controls {
       display: none;
       margin-top: 12px;
@@ -52,7 +312,105 @@
 </head>
 <body>
 
-  <canvas id="gameCanvas" width="900" height="650"></canvas>
+  <div class="game-wrapper">
+    <canvas id="gameCanvas" width="900" height="650"></canvas>
+
+    <!-- IN-GAME PAUSE BUTTON -->
+    <button id="hudPauseBtn" class="hud-pause-btn hidden" onclick="togglePause()">⏸ PAUSE</button>
+
+    <!-- PAUSE MENU OVERLAY -->
+    <div id="pauseScreen" class="overlay pause-tint hidden">
+      <div class="game-title" style="color:#ffd700; text-shadow: 0 0 16px rgba(255, 215, 0, 0.5);">PAUSED</div>
+      <div class="game-subtitle" id="pauseScoreText">CURRENT RUPEES: 0000</div>
+
+      <div class="menu-buttons">
+        <button class="menu-btn btn-start" onclick="togglePause()">▶ RESUME</button>
+        <button id="pauseSoundBtn" class="menu-btn btn-sound" onclick="toggleSound()">🔊 SOUND: ON</button>
+        <button class="menu-btn btn-secondary" onclick="startGame()">↻ RESTART</button>
+        <button class="menu-btn btn-secondary" onclick="goHome()">⌂ HOME</button>
+      </div>
+    </div>
+
+    <!-- INTRO / HOME SCREEN -->
+    <div id="homeScreen" class="overlay">
+      <div class="game-title">SNAKE OF BENGAL</div>
+      <div class="game-subtitle">BLASTGAMERZ4022 EDITION</div>
+
+      <div class="levels-row">
+        <div class="level-card unlocked">
+          <div class="level-icon">🔓</div>
+          <div class="level-name">LEVEL 1</div>
+          <div class="level-badge">UNLOCKED</div>
+        </div>
+        <div class="level-card locked">
+          <div class="level-icon">🔒</div>
+          <div class="level-name">LEVEL 2</div>
+          <div class="level-badge">LOCKED</div>
+        </div>
+        <div class="level-card locked">
+          <div class="level-icon">🔒</div>
+          <div class="level-name">LEVEL 3</div>
+          <div class="level-badge">LOCKED</div>
+        </div>
+      </div>
+      <div class="coming-soon">MORE LEVELS COMING SOON...</div>
+
+      <div class="menu-buttons">
+        <button class="menu-btn btn-start" onclick="startGame()">▶ START</button>
+        <button class="menu-btn btn-secondary" onclick="toggleHelp(true)">? INSTRUCTIONS</button>
+        <button id="soundBtn" class="menu-btn btn-sound" onclick="toggleSound()">🔊 SOUND: ON</button>
+      </div>
+    </div>
+
+    <!-- INSTRUCTIONS MODAL -->
+    <div id="helpModal" class="overlay hidden">
+      <div class="modal-box">
+        <h2>INSTRUCTIONS</h2>
+
+        <div class="controls-strip">
+          <div class="control-group">
+            <span>⌨️ PC:</span>
+            <span class="key-cap">▲</span>
+            <span class="key-cap">▼</span>
+            <span class="key-cap">◀</span>
+            <span class="key-cap">▶</span>
+            <span>/ WASD &bull; P = PAUSE</span>
+          </div>
+          <div class="control-group">
+            <span>📱 MOBILE:</span>
+            <span>ON-SCREEN D-PAD</span>
+          </div>
+        </div>
+
+        <div class="rules-grid">
+          <div class="rule-item">
+            <canvas id="prevRupees" width="40" height="40"></canvas>
+            <div class="rule-text"><strong class="good">MONEY BAG / RUPEES</strong><br>+1 Point & grows snake</div>
+          </div>
+          <div class="rule-item">
+            <canvas id="prevVote" width="40" height="40"></canvas>
+            <div class="rule-text"><strong class="good">GORU </strong><br>+10 Points (10s timer)</div>
+          </div>
+          <div class="rule-item">
+            <canvas id="prevEd" width="40" height="40"></canvas>
+            <div class="rule-text"><strong class="bad"> MODI </strong><br>Instant Game Over on hit!</div>
+          </div>
+          <div class="rule-item">
+            <div class="rule-icon-box">🧱</div>
+            <div class="rule-text"><strong class="bad">WALLS & SELF-HIT</strong><br>Hitting borders or tail ends run</div>
+          </div>
+        </div>
+
+        <button class="menu-btn btn-start" style="width:100%" onclick="toggleHelp(false)">CLOSE</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Buttons -->
+  <div id="gameOverActions" class="gameover-actions">
+    <button class="menu-btn btn-start" onclick="startGame()">↻ PLAY AGAIN</button>
+    <button class="menu-btn btn-secondary" onclick="goHome()">⌂ HOME</button>
+  </div>
 
   <!-- On-screen D-Pad for mobile -->
   <div class="mobile-controls">
@@ -65,8 +423,19 @@
   </div>
 
 <script>
+const FIREBASE_DB_URL = "https://snake-of-bengal-99151-default-rtdb.asia-southeast1.firebasedatabase.app";
+
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
+
+const homeScreen = document.getElementById("homeScreen");
+const helpModal = document.getElementById("helpModal");
+const pauseScreen = document.getElementById("pauseScreen");
+const pauseScoreText = document.getElementById("pauseScoreText");
+const hudPauseBtn = document.getElementById("hudPauseBtn");
+const gameOverActions = document.getElementById("gameOverActions");
+const soundBtn = document.getElementById("soundBtn");
+const pauseSoundBtn = document.getElementById("pauseSoundBtn");
 
 const WIDTH = 900;
 const HEIGHT = 650;
@@ -80,14 +449,20 @@ const BOMB_COOLDOWN = 4000;
 const BONUS_DURATION = 10000;
 const BONUS_COOLDOWN = 30000;
 const POPUP_DURATION = 2500;
-const MAX_HIGHSCORES = 5;
+const MAX_HIGHSCORES = 20;
 
+let gameState = "HOME"; // "HOME" | "PLAYING" | "PAUSED" | "GAMEOVER"
 let snake = [];
 let direction = "R";
 let rupeesCollected = 0;
 let running = false;
 let gameOverReason = "WALL";
 let highScoreChecked = false;
+let soundEnabled = true;
+let pauseStartedAt = 0;
+
+let globalLeaderboard = [];
+let leaderboardStatus = "LOADING...";
 
 let appleX = 0, appleY = 0;
 let bombActive = false, bombX = 0, bombY = 0, bombSpawnTime = 0, nextBombTime = 0;
@@ -112,10 +487,34 @@ const sounds = {
   gameover: new Audio("gameover.mp3")
 };
 
+function stopAllSounds() {
+  Object.values(sounds).forEach(s => {
+    s.pause();
+    s.currentTime = 0;
+  });
+}
+
+function toggleSound() {
+  soundEnabled = !soundEnabled;
+  const label = soundEnabled ? "🔊 SOUND: ON" : "🔇 SOUND: OFF";
+  soundBtn.textContent = label;
+  pauseSoundBtn.textContent = label;
+  if (!soundEnabled) {
+    stopBgm();
+    stopAllSounds();
+  } else if (running && gameState === "PLAYING") {
+    startBgm();
+  }
+}
+
 function startBgm() {
-  if (running && bgm.paused) {
+  if (soundEnabled && running && gameState === "PLAYING" && bgm.paused) {
     bgm.play().catch(() => {});
   }
+}
+
+function pauseBgm() {
+  bgm.pause();
 }
 
 function stopBgm() {
@@ -124,10 +523,40 @@ function stopBgm() {
 }
 
 function playSound(name) {
+  if (!soundEnabled) return;
   const s = sounds[name];
   if (!s) return;
   s.currentTime = 0;
   s.play().catch(() => {});
+}
+
+// =========================================================================
+// PAUSE / RESUME LOGIC (FREEZES TIMERS & AUDIO CLEANLY)
+// =========================================================================
+function togglePause() {
+  if (!running || exploding) return;
+
+  if (gameState === "PLAYING") {
+    gameState = "PAUSED";
+    pauseStartedAt = Date.now();
+    pauseBgm();
+    pauseScoreText.textContent = "CURRENT RUPEES: " + String(rupeesCollected).padStart(4, "0");
+    pauseScreen.classList.remove("hidden");
+    hudPauseBtn.textContent = "▶ RESUME";
+  } else if (gameState === "PAUSED") {
+    const pausedDuration = Date.now() - pauseStartedAt;
+    // Shift all active timers forward so paused time doesn't drain bomb/bonus timers
+    bombSpawnTime += pausedDuration;
+    nextBombTime += pausedDuration;
+    bonusSpawnTime += pausedDuration;
+    nextBonusTime += pausedDuration;
+    if (bannerEndTime > 0) bannerEndTime += pausedDuration;
+
+    gameState = "PLAYING";
+    pauseScreen.classList.add("hidden");
+    hudPauseBtn.textContent = "⏸ PAUSE";
+    startBgm();
+  }
 }
 
 function stripWhiteIfAllowed(raw) {
@@ -151,12 +580,21 @@ function stripWhiteIfAllowed(raw) {
   }
 }
 
-function loadAutoSprite(baseName) {
+function loadAutoSprite(baseName, previewCanvasId, fallbackColor) {
   const result = { img: null, ready: false };
   const names = [baseName, baseName.toLowerCase(), baseName.toUpperCase()];
   const exts = [".png", ".PNG", ".jpg", ".jpeg", ".webp", ".JPG", ".JPEG"];
   const candidates = [];
   names.forEach(n => exts.forEach(e => candidates.push(n + e)));
+
+  const pCanvas = previewCanvasId ? document.getElementById(previewCanvasId) : null;
+  const pCtx = pCanvas ? pCanvas.getContext("2d") : null;
+  if (pCtx) {
+    pCtx.fillStyle = fallbackColor;
+    pCtx.beginPath();
+    pCtx.arc(20, 20, 16, 0, Math.PI * 2);
+    pCtx.fill();
+  }
 
   let idx = 0;
   function tryNext() {
@@ -165,6 +603,10 @@ function loadAutoSprite(baseName) {
     raw.onload = () => {
       result.img = stripWhiteIfAllowed(raw);
       result.ready = true;
+      if (pCtx) {
+        pCtx.clearRect(0, 0, 40, 40);
+        pCtx.drawImage(result.img, 1, 1, 38, 38);
+      }
     };
     raw.onerror = () => { idx++; tryNext(); };
     raw.src = candidates[idx];
@@ -173,43 +615,141 @@ function loadAutoSprite(baseName) {
   return result;
 }
 
-const didiSprite = loadAutoSprite("DIDI");
-const rupeesSprite = loadAutoSprite("RUPEES");
-const edBombSprite = loadAutoSprite("ED");
-const voteBonusSprite = loadAutoSprite("VOTE");
+const didiSprite = loadAutoSprite("DIDI", null, "#00e5ff");
+const rupeesSprite = loadAutoSprite("RUPEES", "prevRupees", "#2ecc71");
+const voteBonusSprite = loadAutoSprite("VOTE", "prevVote", "#ffd700");
+const edBombSprite = loadAutoSprite("ED", "prevEd", "#ff3c3c");
 
-function getHighScores() {
+// =========================================================================
+// GLOBAL LEADERBOARD (FIREBASE REST API + LOCAL FALLBACK)
+// =========================================================================
+function getLocalFallback() {
   try {
-    return JSON.parse(localStorage.getItem("didi_snake_top5") || "[]");
+    return JSON.parse(localStorage.getItem("didi_snake_top20") || "[]");
   } catch { return []; }
 }
 
-function saveHighScore(name, score) {
-  let list = getHighScores();
-  list.push({ name, score });
-  list.sort((a, b) => b.score - a.score);
-  list = list.slice(0, MAX_HIGHSCORES);
-  localStorage.setItem("didi_snake_top5", JSON.stringify(list));
+function saveLocalFallback(list) {
+  try {
+    localStorage.setItem("didi_snake_top20", JSON.stringify(list));
+  } catch {}
 }
 
-function handleGameEndHighScore() {
-  if (highScoreChecked) return;
-  highScoreChecked = true;
-  if (rupeesCollected <= 0) return;
+function isFirebaseConfigured() {
+  return FIREBASE_DB_URL && FIREBASE_DB_URL.startsWith("https://") && !FIREBASE_DB_URL.includes("YOUR_FIREBASE");
+}
 
-  const list = getHighScores();
-  const qualifies = list.length < MAX_HIGHSCORES || rupeesCollected > list[list.length - 1].score;
-  if (qualifies) {
-    setTimeout(() => {
-      const playerName = prompt(`NEW HIGH SCORE (${rupeesCollected} Rupees)!\nEnter your name:`);
-      if (playerName && playerName.trim() !== "") {
-        saveHighScore(playerName.trim().slice(0, 14), rupeesCollected);
-      }
-    }, 100);
+async function fetchGlobalLeaderboard() {
+  if (!isFirebaseConfigured()) {
+    globalLeaderboard = getLocalFallback();
+    leaderboardStatus = "LOCAL MODE";
+    return globalLeaderboard;
+  }
+
+  leaderboardStatus = "SYNCING GLOBAL SCORES...";
+  try {
+    const cleanUrl = FIREBASE_DB_URL.replace(/\/+$/, "");
+    const res = await fetch(`${cleanUrl}/leaderboard.json`);
+    if (!res.ok) throw new Error("Network error");
+    const data = await res.json();
+
+    if (!data) {
+      globalLeaderboard = [];
+    } else {
+      const entries = Object.values(data).filter(item => item && typeof item.score === "number" && item.name);
+      entries.sort((a, b) => b.score - a.score || (a.ts || 0) - (b.ts || 0));
+      globalLeaderboard = entries.slice(0, MAX_HIGHSCORES);
+    }
+    saveLocalFallback(globalLeaderboard);
+    leaderboardStatus = "LIVE GLOBAL TOP 20";
+    return globalLeaderboard;
+  } catch (err) {
+    globalLeaderboard = getLocalFallback();
+    leaderboardStatus = "OFFLINE — SHOWING CACHED SCORES";
+    return globalLeaderboard;
   }
 }
 
+async function submitGlobalScore(name, score) {
+  const cleanName = name.trim().replace(/[^\w\s.-]/g, "").slice(0, 12) || "PLAYER";
+  const newEntry = { name: cleanName, score: score, ts: Date.now() };
+
+  globalLeaderboard.push(newEntry);
+  globalLeaderboard.sort((a, b) => b.score - a.score || (a.ts || 0) - (b.ts || 0));
+  globalLeaderboard = globalLeaderboard.slice(0, MAX_HIGHSCORES);
+  saveLocalFallback(globalLeaderboard);
+
+  if (!isFirebaseConfigured()) return;
+
+  leaderboardStatus = "UPLOADING SCORE...";
+  try {
+    const cleanUrl = FIREBASE_DB_URL.replace(/\/+$/, "");
+    await fetch(`${cleanUrl}/leaderboard.json`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(newEntry)
+    });
+    await fetchGlobalLeaderboard();
+  } catch (err) {
+    leaderboardStatus = "SAVED LOCALLY (RETRY LATER)";
+  }
+}
+
+async function handleGameEndHighScore() {
+  if (highScoreChecked) return;
+  highScoreChecked = true;
+  gameState = "GAMEOVER";
+  hudPauseBtn.classList.add("hidden");
+  pauseScreen.classList.add("hidden");
+  gameOverActions.classList.add("visible");
+
+  const list = await fetchGlobalLeaderboard();
+  if (rupeesCollected <= 0) return;
+
+  const qualifies = list.length < MAX_HIGHSCORES || rupeesCollected > list[list.length - 1].score;
+  if (qualifies) {
+    setTimeout(() => {
+      const playerName = prompt(`NEW GLOBAL TOP 20 SCORE (${rupeesCollected} Rupees)!\nEnter your name:`);
+      if (playerName && playerName.trim() !== "") {
+        submitGlobalScore(playerName, rupeesCollected);
+      }
+    }, 120);
+  }
+}
+
+function toggleHelp(show) {
+  if (show) {
+    helpModal.classList.remove("hidden");
+  } else {
+    helpModal.classList.add("hidden");
+  }
+}
+
+function goHome() {
+  stopBgm();
+  stopAllSounds();
+  running = false;
+  exploding = false;
+  gameState = "HOME";
+  hudPauseBtn.classList.add("hidden");
+  pauseScreen.classList.add("hidden");
+  gameOverActions.classList.remove("visible");
+  helpModal.classList.add("hidden");
+  homeScreen.classList.remove("hidden");
+}
+
 function startGame() {
+  stopAllSounds();
+  stopBgm();
+
+  homeScreen.classList.add("hidden");
+  helpModal.classList.add("hidden");
+  pauseScreen.classList.add("hidden");
+  gameOverActions.classList.remove("visible");
+
+  hudPauseBtn.textContent = "⏸ PAUSE";
+  hudPauseBtn.classList.remove("hidden");
+
   snake = [];
   for (let i = 0; i < 12; i++) {
     snake.push({ x: 200 - i * UNIT_SIZE, y: 150 });
@@ -230,8 +770,8 @@ function startGame() {
   nextBombTime = now + 3000;
   nextBonusTime = now + BONUS_COOLDOWN;
   running = true;
+  gameState = "PLAYING";
 
-  bgm.currentTime = 0;
   startBgm();
 }
 
@@ -311,6 +851,8 @@ function rectsIntersect(ax, ay, aw, ah, bx, by, bw, bh) {
 }
 
 function step() {
+  if (gameState !== "PLAYING") return;
+
   if (running) {
     const head = { x: snake[0].x, y: snake[0].y };
     if (direction === "U") head.y -= UNIT_SIZE;
@@ -349,6 +891,7 @@ function step() {
     if (bombActive && rectsIntersect(hx, hy, HEAD_SIZE, HEAD_SIZE, bombX - sprOff, bombY - sprOff, SPRITE_SIZE, SPRITE_SIZE)) {
       stopBgm();
       playSound("boom");
+      hudPauseBtn.classList.add("hidden");
       bombActive = false;
       running = false;
       exploding = true;
@@ -387,9 +930,10 @@ function step() {
 }
 
 function draw() {
-  // Pure solid black background (grid lines removed)
   ctx.fillStyle = "#000";
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+  if (gameState === "HOME") return;
 
   if (running || exploding) {
     const bodyOff = (SPRITE_SIZE - UNIT_SIZE) / 2;
@@ -420,7 +964,8 @@ function draw() {
         ctx.fillStyle = "#ff3c3c";
         ctx.beginPath(); ctx.arc(bombX + 5, bombY + 5, 20, 0, Math.PI * 2); ctx.fill();
       }
-      const remSec = Math.max(0, Math.ceil((BOMB_DURATION - (Date.now() - bombSpawnTime)) / 1000));
+      const refNow = gameState === "PAUSED" ? pauseStartedAt : Date.now();
+      const remSec = Math.max(0, Math.ceil((BOMB_DURATION - (refNow - bombSpawnTime)) / 1000));
       ctx.fillStyle = "#ff5050";
       ctx.font = "bold 15px Courier New";
       ctx.fillText(remSec + "s", dx + 10, dy - 4);
@@ -463,8 +1008,9 @@ function draw() {
     ctx.font = "bold 22px Courier New";
     ctx.fillText("RUPEES: " + String(rupeesCollected).padStart(4, "0"), 18, 30);
 
+    const refNow = gameState === "PAUSED" ? pauseStartedAt : Date.now();
     if (bonusActive) {
-      const bSec = Math.max(0, Math.ceil((BONUS_DURATION - (Date.now() - bonusSpawnTime)) / 1000));
+      const bSec = Math.max(0, Math.ceil((BONUS_DURATION - (refNow - bonusSpawnTime)) / 1000));
       ctx.fillStyle = "#ffd700";
       ctx.fillText(" | GORU TIMER: " + bSec + "s", 210, 30);
     } else {
@@ -472,7 +1018,7 @@ function draw() {
       ctx.fillText(" | GORU TIMER: --", 210, 30);
     }
 
-    if (Date.now() < bannerEndTime && activeBannerText) {
+    if (refNow < bannerEndTime && activeBannerText) {
       ctx.font = "bold 26px Courier New";
       const tw = ctx.measureText(activeBannerText).width;
       const tx = (WIDTH - tw) / 2;
@@ -490,26 +1036,27 @@ function drawGameOver() {
   ctx.textAlign = "center";
 
   ctx.fillStyle = "#fff";
-  ctx.font = "bold 24px Courier New";
-  ctx.fillText("TOTAL RUPEES: " + String(rupeesCollected).padStart(4, "0"), WIDTH / 2, 70);
+  ctx.font = "bold 22px Courier New";
+  ctx.fillText("TOTAL RUPEES: " + String(rupeesCollected).padStart(4, "0"), WIDTH / 2, 48);
 
   ctx.fillStyle = "#ff3c3c";
-  ctx.font = "bold 68px Courier New";
-  ctx.fillText("GAME OVER", WIDTH / 2, 140);
+  ctx.font = "bold 60px Courier New";
+  ctx.fillText("GAME OVER", WIDTH / 2, 108);
 
-  let slogan = "AMR JAOAR BELAR SOMOY HOLO";
+  let slogan = "AMR JAOAR SOMOY HOLO DAO BIDAY";
   ctx.fillStyle = "#78dcff";
   if (gameOverReason === "BOMB") {
     slogan = "PALTANO DORKAR CHAI BJP SORKAR";
     ctx.fillStyle = "#ffa500";
   } else if (gameOverReason === "SELF") {
-    slogan = "JA KHELA SESH";
+    slogan = "JA KHELA SESH HOYE GELO";
     ctx.fillStyle = "#ff64b4";
   }
-  ctx.font = "bold 30px Courier New";
-  ctx.fillText(slogan, WIDTH / 2, 195);
+  ctx.font = "bold 27px Courier New";
+  ctx.fillText(slogan, WIDTH / 2, 152);
 
-  const boxW = 460, boxH = 260, boxX = (WIDTH - boxW) / 2, boxY = 235;
+  // Global Top 20 Leaderboard Box (2 columns x 10 rows)
+  const boxW = 750, boxH = 400, boxX = (WIDTH - boxW) / 2, boxY = 178;
   ctx.fillStyle = "#16161c";
   ctx.fillRect(boxX, boxY, boxW, boxH);
   ctx.strokeStyle = "#ffd700";
@@ -517,32 +1064,42 @@ function drawGameOver() {
   ctx.strokeRect(boxX, boxY, boxW, boxH);
 
   ctx.fillStyle = "#ffd700";
-  ctx.font = "bold 22px Courier New";
-  ctx.fillText("TOP 5 HIGH SCORES", WIDTH / 2, boxY + 35);
+  ctx.font = "bold 20px Courier New";
+  ctx.fillText("GLOBAL TOP 20 LEADERBOARD", WIDTH / 2, boxY + 28);
 
-  const list = getHighScores();
-  if (list.length === 0) {
+  ctx.fillStyle = "#78dcff";
+  ctx.font = "bold 12px Courier New";
+  ctx.fillText(leaderboardStatus, WIDTH / 2, boxY + 46);
+
+  if (globalLeaderboard.length === 0) {
     ctx.fillStyle = "#888";
     ctx.font = "bold 20px Courier New";
-    ctx.fillText("NO RECORDS YET", WIDTH / 2, boxY + 135);
+    ctx.fillText("NO GLOBAL RECORDS YET — BE #1!", WIDTH / 2, boxY + 215);
   } else {
     ctx.textAlign = "left";
-    ctx.font = "bold 20px Courier New";
-    list.forEach((entry, i) => {
-      ctx.fillStyle = i === 0 ? "#ffd700" : "#fff";
-      const line = `${i + 1}. ${entry.name.padEnd(14, " ")} ${String(entry.score).padStart(4, "0")}`;
-      ctx.fillText(line, boxX + 55, boxY + 85 + i * 36);
+    ctx.font = "bold 17px Courier New";
+    globalLeaderboard.forEach((entry, i) => {
+      const col = Math.floor(i / 10);
+      const row = i % 10;
+      const xPos = boxX + 35 + col * 370;
+      const yPos = boxY + 78 + row * 31;
+
+      ctx.fillStyle = i === 0 ? "#ffd700" : (i < 3 ? "#00ff8c" : "#fff");
+      const rank = String(i + 1).padStart(2, " ");
+      const line = `${rank}. ${entry.name.padEnd(12, " ")} ${String(entry.score).padStart(4, "0")}`;
+      ctx.fillText(line, xPos, yPos);
     });
     ctx.textAlign = "center";
   }
 
   ctx.fillStyle = "#ccc";
-  ctx.font = "bold 20px Courier New";
-  ctx.fillText("PRESS SPACE OR TAP SCREEN TO PLAY AGAIN", WIDTH / 2, 555);
+  ctx.font = "bold 18px Courier New";
+  ctx.fillText("PRESS SPACE OR USE BUTTONS BELOW", WIDTH / 2, 616);
   ctx.textAlign = "left";
 }
 
 function setDir(d) {
+  if (gameState !== "PLAYING") return;
   startBgm();
   if (d === "L" && direction !== "R") direction = "L";
   if (d === "R" && direction !== "L") direction = "R";
@@ -551,23 +1108,39 @@ function setDir(d) {
 }
 
 window.addEventListener("keydown", (e) => {
-  startBgm();
   if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
     e.preventDefault();
   }
-  if (e.code === "ArrowLeft" || e.code === "KeyA") setDir("L");
-  if (e.code === "ArrowRight" || e.code === "KeyD") setDir("R");
-  if (e.code === "ArrowUp" || e.code === "KeyW") setDir("U");
-  if (e.code === "ArrowDown" || e.code === "KeyS") setDir("D");
-  if (e.code === "Space" && !running && !exploding) startGame();
+  if (gameState === "HOME") {
+    if (e.code === "Space" || e.code === "Enter") {
+      if (!helpModal.classList.contains("hidden")) {
+        toggleHelp(false);
+      } else {
+        startGame();
+      }
+    }
+    return;
+  }
+  if (gameState === "PLAYING" || gameState === "PAUSED") {
+    if (e.code === "KeyP" || e.code === "Escape") {
+      togglePause();
+      return;
+    }
+    if (gameState === "PLAYING") {
+      startBgm();
+      if (e.code === "ArrowLeft" || e.code === "KeyA") setDir("L");
+      if (e.code === "ArrowRight" || e.code === "KeyD") setDir("R");
+      if (e.code === "ArrowUp" || e.code === "KeyW") setDir("U");
+      if (e.code === "ArrowDown" || e.code === "KeyS") setDir("D");
+    }
+  } else if (gameState === "GAMEOVER" && e.code === "Space" && !running && !exploding) {
+    startGame();
+  }
 });
 
-canvas.addEventListener("click", () => {
-  startBgm();
-  if (!running && !exploding) startGame();
-});
+// Preload global leaderboard in background on launch
+fetchGlobalLeaderboard();
 
-startGame();
 setInterval(() => {
   step();
   draw();
