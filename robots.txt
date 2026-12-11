@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://blastgamerz4022.github.io/Snake-Of-Bengal/sitemap.xml
