@@ -89,7 +89,7 @@
       margin-bottom: 22px;
     }
 
-    /* --- LEVEL SELECTOR CARDS --- */
+       /* --- GAMES HUB CARDS (THE BLAST STUDIOS) --- */
     .levels-row {
       display: flex;
       gap: 16px;
@@ -98,7 +98,7 @@
       margin-bottom: 10px;
     }
     .level-card {
-      width: 145px;
+      width: 155px;
       padding: 12px 10px;
       border-radius: 8px;
       background: #14141c;
@@ -107,17 +107,29 @@
       flex-direction: column;
       align-items: center;
       gap: 6px;
+      text-decoration: none;
+      color: #fff;
+      transition: transform 0.12s, border-color 0.15s;
+    }
+    a.level-card:hover {
+      transform: translateY(-2px);
+      border-color: #ffd700;
     }
     .level-card.unlocked {
       border-color: #00ff8c;
       box-shadow: 0 0 12px rgba(0, 255, 140, 0.25);
     }
+    .level-card.active {
+      border-color: #ffd700;
+      box-shadow: 0 0 12px rgba(255, 215, 0, 0.25);
+    }
     .level-card.locked {
       opacity: 0.55;
       border-color: #444;
+      cursor: not-allowed;
     }
     .level-badge {
-      font-size: 13px;
+      font-size: 12px;
       font-weight: bold;
       padding: 2px 8px;
       border-radius: 4px;
@@ -126,17 +138,22 @@
       background: rgba(0, 255, 140, 0.15);
       color: #00ff8c;
     }
+    .active .level-badge {
+      background: rgba(255, 215, 0, 0.18);
+      color: #ffd700;
+    }
     .locked .level-badge {
       background: rgba(255, 255, 255, 0.08);
       color: #aaa;
     }
     .level-name {
-      font-size: 16px;
+      font-size: 14px;
       font-weight: bold;
       color: #fff;
+      text-align: center;
     }
     .level-icon {
-      font-size: 22px;
+      font-size: 20px;
     }
     .coming-soon {
       font-size: 13px;
@@ -145,6 +162,7 @@
       letter-spacing: 1.5px;
       margin-bottom: 22px;
     }
+
 
     /* --- MENU BUTTONS --- */
     .menu-buttons {
@@ -331,11 +349,12 @@
       </div>
     </div>
 
-    <!-- INTRO / HOME SCREEN -->
+       <!-- INTRO / HOME SCREEN -->
     <div id="homeScreen" class="overlay">
       <div class="game-title">SNAKE OF BENGAL</div>
       <div class="game-subtitle">BLASTGAMERZ4022 EDITION</div>
 
+      <!-- REPLACE FROM HERE -->
       <div class="levels-row">
         <div class="level-card unlocked">
           <div class="level-icon">🔓</div>
@@ -354,13 +373,12 @@
         </div>
       </div>
       <div class="coming-soon">MORE LEVELS COMING SOON...</div>
+      <!-- TO HERE -->
 
       <div class="menu-buttons">
-        <button class="menu-btn btn-start" onclick="startGame()">▶ START</button>
-        <button class="menu-btn btn-secondary" onclick="toggleHelp(true)">? INSTRUCTIONS</button>
-        <button id="soundBtn" class="menu-btn btn-sound" onclick="toggleSound()">🔊 SOUND: ON</button>
-      </div>
-    </div>
+
+
+     
 
     <!-- INSTRUCTIONS MODAL -->
     <div id="helpModal" class="overlay hidden">
