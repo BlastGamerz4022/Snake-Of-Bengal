@@ -89,7 +89,7 @@
       margin-bottom: 22px;
     }
 
-       /* --- GAMES HUB CARDS (THE BLAST STUDIOS) --- */
+    /* --- GAMES HUB CARDS (THE BLAST STUDIOS) --- */
     .levels-row {
       display: flex;
       gap: 16px;
@@ -162,7 +162,6 @@
       letter-spacing: 1.5px;
       margin-bottom: 22px;
     }
-
 
     /* --- MENU BUTTONS --- */
     .menu-buttons {
@@ -349,36 +348,36 @@
       </div>
     </div>
 
-       <!-- INTRO / HOME SCREEN -->
+    <!-- INTRO / HOME SCREEN -->
     <div id="homeScreen" class="overlay">
       <div class="game-title">SNAKE OF BENGAL</div>
       <div class="game-subtitle">BLASTGAMERZ4022 EDITION</div>
 
-      <!-- REPLACE FROM HERE -->
       <div class="levels-row">
-        <div class="level-card unlocked">
-          <div class="level-icon">🔓</div>
-          <div class="level-name">LEVEL 1</div>
-          <div class="level-badge">UNLOCKED</div>
+        <div class="level-card active">
+          <div class="level-icon">🐍</div>
+          <div class="level-name">SNAKE OF BENGAL</div>
+          <div class="level-badge">PLAYING</div>
         </div>
+        <a class="level-card unlocked" href="https://blastgamerz4022.github.io/Runner-Of-Bengal/" target="_blank" rel="noopener">
+          <div class="level-icon">🏃</div>
+          <div class="level-name">RUNNER OF BENGAL</div>
+          <div class="level-badge">PLAY ↗</div>
+        </a>
         <div class="level-card locked">
           <div class="level-icon">🔒</div>
-          <div class="level-name">LEVEL 2</div>
-          <div class="level-badge">LOCKED</div>
-        </div>
-        <div class="level-card locked">
-          <div class="level-icon">🔒</div>
-          <div class="level-name">LEVEL 3</div>
-          <div class="level-badge">LOCKED</div>
+          <div class="level-name">NEW GAME</div>
+          <div class="level-badge">COMING SOON</div>
         </div>
       </div>
-      <div class="coming-soon">MORE LEVELS COMING SOON...</div>
-      <!-- TO HERE -->
+      <div class="coming-soon">GAMES FROM THE BLAST STUDIOS</div>
 
       <div class="menu-buttons">
-
-
-     
+        <button class="menu-btn btn-start" onclick="startGame()">▶ START</button>
+        <button class="menu-btn btn-secondary" onclick="toggleHelp(true)">? INSTRUCTIONS</button>
+        <button id="soundBtn" class="menu-btn btn-sound" onclick="toggleSound()">🔊 SOUND: ON</button>
+      </div>
+    </div>
 
     <!-- INSTRUCTIONS MODAL -->
     <div id="helpModal" class="overlay hidden">
@@ -421,22 +420,6 @@
 
         <button class="menu-btn btn-start" style="width:100%" onclick="toggleHelp(false)">CLOSE</button>
       </div>
-    </div>
-  </div>
-
-  <!-- Game Over Buttons -->
-  <div id="gameOverActions" class="gameover-actions">
-    <button class="menu-btn btn-start" onclick="startGame()">↻ PLAY AGAIN</button>
-    <button class="menu-btn btn-secondary" onclick="goHome()">⌂ HOME</button>
-  </div>
-
-  <!-- On-screen D-Pad for mobile -->
-  <div class="mobile-controls">
-    <div class="row"><button class="pad" onclick="setDir('U')">▲</button></div>
-    <div class="row">
-      <button class="pad" onclick="setDir('L')">◀</button>
-      <button class="pad" onclick="setDir('D')">▼</button>
-      <button class="pad" onclick="setDir('R')">▶</button>
     </div>
   </div>
 
