@@ -127,6 +127,7 @@
       opacity: 0.55;
       border-color: #444;
       cursor: not-allowed;
+      pointer-events: none;
     }
     .level-badge {
       font-size: 12px;
@@ -359,7 +360,7 @@
           <div class="level-name">SNAKE OF BENGAL</div>
           <div class="level-badge">PLAYING</div>
         </div>
-        <a class="level-card unlocked" href="https://blastgamerz4022.github.io/Runner-Of-Bengal/" target="_blank" rel="noopener">
+        <a class="level-card unlocked" href="https://blastgamerz4022.github.io/Runner-Of-Bengal/" target="_blank" rel="noopener noreferrer">
           <div class="level-icon">🏃</div>
           <div class="level-name">RUNNER OF BENGAL</div>
           <div class="level-badge">PLAY ↗</div>
@@ -420,6 +421,22 @@
 
         <button class="menu-btn btn-start" style="width:100%" onclick="toggleHelp(false)">CLOSE</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Game Over Buttons -->
+  <div id="gameOverActions" class="gameover-actions">
+    <button class="menu-btn btn-start" onclick="startGame()">↻ PLAY AGAIN</button>
+    <button class="menu-btn btn-secondary" onclick="goHome()">⌂ HOME</button>
+  </div>
+
+  <!-- On-screen D-Pad for mobile -->
+  <div class="mobile-controls">
+    <div class="row"><button class="pad" onclick="setDir('U')">▲</button></div>
+    <div class="row">
+      <button class="pad" onclick="setDir('L')">◀</button>
+      <button class="pad" onclick="setDir('D')">▼</button>
+      <button class="pad" onclick="setDir('R')">▶</button>
     </div>
   </div>
 
@@ -546,7 +563,6 @@ function togglePause() {
     hudPauseBtn.textContent = "▶ RESUME";
   } else if (gameState === "PAUSED") {
     const pausedDuration = Date.now() - pauseStartedAt;
-    // Shift all active timers forward so paused time doesn't drain bomb/bonus timers
     bombSpawnTime += pausedDuration;
     nextBombTime += pausedDuration;
     bonusSpawnTime += pausedDuration;
@@ -685,11 +701,12 @@ async function submitGlobalScore(name, score) {
   leaderboardStatus = "UPLOADING SCORE...";
   try {
     const cleanUrl = FIREBASE_DB_URL.replace(/\/+$/, "");
-    await fetch(`${cleanUrl}/leaderboard.json`, {
+    const res = await fetch(`${cleanUrl}/leaderboard.json`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(newEntry)
     });
+    if (!res.ok) throw new Error("Upload failed");
     await fetchGlobalLeaderboard();
   } catch (err) {
     leaderboardStatus = "SAVED LOCALLY (RETRY LATER)";
@@ -1005,6 +1022,7 @@ function draw() {
       ctx.fillText("BOOM!", cx - 52, cy - r - 10);
     }
 
+    ctx.textAlign = "left";
     ctx.fillStyle = "#fff";
     ctx.font = "bold 22px Courier New";
     ctx.fillText("RUPEES: " + String(rupeesCollected).padStart(4, "0"), 18, 30);
@@ -1056,7 +1074,6 @@ function drawGameOver() {
   ctx.font = "bold 27px Courier New";
   ctx.fillText(slogan, WIDTH / 2, 152);
 
-  // Global Top 20 Leaderboard Box (2 columns x 10 rows)
   const boxW = 750, boxH = 400, boxX = (WIDTH - boxW) / 2, boxY = 178;
   ctx.fillStyle = "#16161c";
   ctx.fillRect(boxX, boxY, boxW, boxH);
